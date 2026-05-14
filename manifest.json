@@ -1,0 +1,26 @@
+{
+  "name": "AI Borsa Analizi",
+  "short_name": "Borsa AI",
+  "description": "OpenRouter ile 200+ AI Modeli ile profesyonel hisse senedi analizi",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#07080e",
+  "theme_color": "#07080e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["finance", "productivity"],
+  "lang": "tr"
+}

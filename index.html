@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Borsa Analizi v7.7</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#07080e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Borsa AI">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<!-- Fonts & CDN -->
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- CSS -->
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+<!-- NAME SCREEN -->
+<div id="nameScreen">
+  <div class="name-card">
+    <div class="logo-ring">📈</div>
+    <h1>AI Borsa Analizi</h1>
+    <p>OpenRouter ile 200+ AI Modeli<br>ile profesyonel hisse analizi</p>
+    <input class="name-input" id="nameInp" type="text" placeholder="Adın ne?" maxlength="30" autocomplete="given-name" onkeydown="if(event.key==='Enter'){event.preventDefault();saveName();}">
+    <button class="btn-green" id="nameBtn" onclick="saveName()">Giriş Yap →</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp">
+
+  <div id="notifArea"></div>
+
+  <!-- KOMUT PALETİ (Ctrl+K) -->
+  <div id="cmdPalette" onclick="if(event.target===this)closeCmdPalette()">
+    <div class="cmd-box">
+      <div class="cmd-input-wrap">
+        <span class="cmd-icon">⌘</span>
+        <input class="cmd-inp" id="cmdInp" placeholder="Komut, hisse veya ayar ara..." oninput="cmdSearch()" onkeydown="cmdKeyNav(event)" autocomplete="off">
+        <span class="cmd-kbd">ESC</span>
+      </div>
+      <div class="cmd-results" id="cmdResults"></div>
+      <div class="cmd-footer">
+        <span>↑↓ gezin</span>
+        <span>↵ seç</span>
+        <span>ESC kapat</span>
+        <span style="margin-left:auto">Ctrl+K açar</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- YENİLİKLER POPUP -->
+  <div id="whatsNewModal">
+    <div class="wn-box">
+      <div class="wn-head">
+        <div class="wn-badge">✨</div>
+        <div class="wn-title">v7.7 — KAP &amp; Haber Paneli</div>
+        <div class="wn-subtitle">5 kategori · Filtreler · Yahoo/KAP ayrımı · Seans haberleri · v7.7</div>
+      </div>
+      <div class="wn-body">
+        <div class="wn-item"><span class="wn-item-icon">📰</span><div class="wn-item-text"><strong>Yahoo Finance Haberleri:</strong> Haber kartı artık ayrı tasarımda; başlıkta Yahoo Finance vurgusu ve BIST seans penceresi (İstanbul 10:00–18:00) özeti.</div></div>
+        <div class="wn-item"><span class="wn-item-icon">📋</span><div class="wn-item-text"><strong>KAP paneli v7.7:</strong> Sol şerit rengi kategoriye göre; ceza/yaptırım satırlarında kırmızı–turuncu gradient; her bildirimde kap.org.tr linki; Tümü / Kritik / Ceza / Önemli filtreleri.</div></div>
+        <div class="wn-item"><span class="wn-item-icon">🏷️</span><div class="wn-item-text"><strong>5 KAP kategorisi:</strong> Kritik, Ceza/Yaptırım, Önemli, Hisse Hareketi, Bilgi — otomatik sınıflandırma genişletildi.</div></div>
+        <div class="wn-item"><span class="wn-item-icon">🕙</span><div class="wn-item-text"><strong>Plan 1A–1B (özet):</strong> BIST haberleri seans mantığına alındı; KAP API çağrısı ve worker için ayrıntılı konsol logları eklendi (worker tarafını sen düzenliyorsun).</div></div>
+      </div>
+      <div class="wn-foot">
+        <button class="btn-wn-later" onclick="closeWhatsNew(false)">Sonra Hatırlat</button>
+        <button class="btn-wn-close" onclick="closeWhatsNew(true)">Harika, Başlayalım! 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="sidebar">
+    <div class="s-logo">📈</div>
+    <button class="nav-btn active" id="nav-home" onclick="gv('home')">🏠<span class="tip">Ana Sayfa</span></button>
+    <button class="nav-btn" id="nav-favorites" onclick="gv('favorites')">⭐<span class="tip">Favoriler</span></button>
+    <button class="nav-btn" id="nav-history" onclick="gv('history')">📋<span class="tip">Geçmiş</span></button>
+    <button class="nav-btn" id="nav-cost" onclick="gv('cost')">💰<span class="tip">Maliyet Takibi</span></button>
+    <button class="nav-btn" id="nav-duel" onclick="gv('duel')">⚔️<span class="tip">Hisse Düellosu</span></button>
+    <button class="nav-btn" id="nav-settings" onclick="gv('settings')">⚙️<span class="tip">Ayarlar</span></button>
+    <div class="s-bottom">
+      <button class="nav-btn" onclick="resetName()">👤<span class="tip">İsim değiştir</span></button>
+    </div>
+  </nav>
+
+  <main class="content">
+    <div class="topbar">
+      <div class="welcome" id="welcomeEl">Hoş geldin 👋</div>
+      <div class="top-right">
+        <div class="app-version" title="Güncel sürüm">
+          <span class="av-label">Sürüm</span>
+          <span class="av-val">v7.7</span>
+        </div>
+        <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Açık/Koyu Mod">🌙</button>
+        <div class="density-toggle" title="Kart Yoğunluğu">
+          <button class="density-btn active" id="densityComf" onclick="setDensity('comfortable')">☰</button>
+          <button class="density-btn" id="densityComp" onclick="setDensity('compact')">≡</button>
+        </div>
+        <div class="mode-toggle">
+          <button class="mode-opt-btn active" id="modeSimple" onclick="setMode('simple')">Basit Mod</button>
+          <button class="mode-opt-btn" id="modeAdvanced" onclick="setMode('advanced')">Gelişmiş Mod</button>
+        </div>
+        <div class="clock-pill" id="clockEl">--:--:--</div>
+      </div>
+    </div>
+
+    <!-- HOME -->
+    <div class="view on" id="view-home">
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="sc-label">Toplam Analiz</div>
+          <div class="sc-val" id="sc-total">0</div>
+          <div class="sc-sub">Geçmiş dahil</div>
+        </div>
+        <div class="stat-card">
+          <div class="sc-label">Seçili Model</div>
+          <div class="sc-val" id="sc-models">0</div>
+          <div class="sc-sub">Aktif</div>
+        </div>
+        <div class="stat-card">
+          <div class="sc-label">Favori Hisse</div>
+          <div class="sc-val" id="sc-fav">0</div>
+          <div class="sc-sub">Kayıtlı</div>
+        </div>
+        <div class="stat-card">
+          <div class="sc-label">Bugünkü Maliyet</div>
+          <div class="sc-val" id="sc-cost" style="font-size:16px;padding-top:4px;color:var(--green)">$0.0000</div>
+          <div class="sc-sub" id="sc-cost-sub">0 token</div>
+        </div>
+      </div>
+
+      <div class="search-card">
+        <div class="active-model-bar" id="activeModelBar">
+          <span class="amb-label">Aktif Modeller:</span>
+          <div class="amb-models" id="ambModels">
+            <span style="font-size:12px;color:var(--muted)">Model seçilmedi</span>
+          </div>
+        </div>
+
+        <!-- MARKET TOGGLE -->
+        <div class="market-toggle-wrap">
+          <span class="market-toggle-label">Piyasa:</span>
+          <div class="market-toggle">
+            <button class="mkt-btn global active" id="mktGlobal" onclick="setMarket('global')">🌍 Global</button>
+            <button class="mkt-btn bist" id="mktBist" onclick="setMarket('bist')">🇹🇷 BIST100</button>
+          </div>
+        </div>
+
+        <!-- BIST MARKET STATUS -->
+        <div class="bist-status-bar" id="bistStatusBar">
+          <div class="bist-status-dot"></div>
+          <span class="bist-status-text" id="bistStatusText">—</span>
+          <span class="bist-status-time" id="bistStatusTime"></span>
+        </div>
+
+        <!-- QUICK TICKERS -->
+        <div class="quick-tickers" id="quickTickers"></div>
+
+        <div class="ticker-row">
+          <div class="ticker-wrap">
+            <input class="ticker-input" id="tickerInp" type="text" placeholder="Hisse sembolü (AAPL, THYAO.IS...)" oninput="handleTickerInput()" onkeydown="handleTickerKey(event)" autocomplete="off">
+            <div class="autocomplete-dropdown" id="acDropdown"></div>
+          </div>
+          <button class="btn-start" id="startBtn" onclick="startAnalysis()">
+            <span id="startIcon">⚡</span> ANALİZ ET
+          </button>
+        </div>
+
+        <div class="sec-label">Model Seçimi & Yönetimi</div>
+
+        <div class="model-selector-wrap">
+          <div class="ms-collapse-btn" id="msCollapseBtn" onclick="toggleModelSelector()">
+            <span>🤖 Model Seçimi</span>
+            <span id="msCollapseInfo" style="font-size:10px;color:var(--muted2);font-weight:400"></span>
+            <span class="ms-col-arrow">▼</span>
+          </div>
+          <div class="ms-collapsible" id="msCollapsible">
+          <div class="ms-filter-bar">
+            <input class="ms-search" id="msSearch" type="text" placeholder="Model ara..." oninput="filterModels()">
+            <div class="filter-chips" id="filterChips">
+              <span class="fchip active" data-filter="all" onclick="setFilter(this,'all')">Tümü</span>
+              <span class="fchip" data-filter="free" onclick="setFilter(this,'free')">💚 Ücretsiz</span>
+              <span class="fchip" data-filter="finance" onclick="setFilter(this,'finance')">📊 Finans</span>
+              <span class="fchip" data-filter="thinking" onclick="setFilter(this,'thinking')">🧠 Thinking</span>
+              <span class="fchip" data-filter="science" onclick="setFilter(this,'science')">🔬 Science</span>
+              <span class="fchip" data-filter="legal" onclick="setFilter(this,'legal')">⚖️ Legal</span>
+              <span class="fchip" data-filter="sort-price" onclick="setFilter(this,'sort-price')">💰 En Ucuz</span>
+            </div>
+          </div>
+          <div id="providerFilterRow" style="padding:6px 16px 10px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--border)"></div>
+          <div class="ms-list" id="msList">
+            <div class="ms-loading" id="msLoading">
+              <div class="ms-spin">⟳</div>
+              <div style="margin-top:10px;font-size:13px">Modeller yükleniyor...</div>
+              <div style="margin-top:6px;font-size:11px">Ayarlardan OpenRouter API Key ekleyin</div>
+            </div>
+          </div>
+          <div class="ms-footer">
+            <span id="msFooterCount">—</span>
+            <span style="color:var(--muted)">OpenRouter API</span>
+          </div>
+          </div><!-- /ms-collapsible -->
+        </div>
+      </div>
+
+      <div id="progCard">
+        <div class="prog-title">🤖 Analizler sürüyor...</div>
+        <div id="progList"></div>
+      </div>
+
+      <div id="resultsWrap">
+        <div id="newsPanelWrap"></div>
+        <div id="kapPanelWrap"></div>
+        <div class="quick-summary" id="quickSummary"></div>
+        <div class="action-bar">
+          <button class="btn-copy" onclick="copyReport()">📋 Raporu Kopyala</button>
+          <button class="btn-pdf" onclick="exportPDF()">📄 PDF İndir</button>
+          <button class="btn-json" onclick="exportJSON()">{ } JSON</button>
+          <button class="btn-fav" id="btnFav" onclick="toggleFavorite()">⭐ Favorilere Ekle</button>
+        </div>
+        <div class="market-bar" id="marketBar"></div>
+        <!-- TEKNİK GÖSTERGELER PANELİ -->
+        <div class="tech-panel" id="techPanel" style="display:none">
+          <div class="tech-panel-title">📐 Teknik Göstergeler <span id="techDataSource" class="data-source-badge" style="font-size:8px">Yahoo Finance</span></div>
+          <div class="tech-grid" id="techGrid"></div>
+        </div>
+        <div class="mr-grid" id="mrGrid"></div>
+      </div>
+
+      <!-- EXTRA FEATURES PANEL -->
+      <div id="extraFeaturesWrap" style="display:none">
+        <div class="extra-tabs">
+          <button class="extra-tab active" onclick="switchExtraTab('hybrid',this)">🏆 Hibrit Puan</button>
+          <button class="extra-tab" onclick="switchExtraTab('sector',this)">📊 Sektörel Kıyas</button>
+          <button class="extra-tab" onclick="switchExtraTab('fomo',this)">🔥 FOMO Metresi</button>
+          <button class="extra-tab" onclick="switchExtraTab('scenario',this)">🎯 Senaryo Analizi</button>
+          <button class="extra-tab" onclick="switchExtraTab('dividend',this)">💰 Temettü</button>
+          <button class="extra-tab" onclick="switchExtraTab('stress',this)">🚨 Stres Testi</button>
+          <button class="extra-tab" onclick="switchExtraTab('backtest',this)">📈 Backtest Lite</button>
+        </div>
+        <div id="extra-hybrid" class="extra-panel on"></div>
+        <div id="extra-sector" class="extra-panel"></div>
+        <div id="extra-fomo" class="extra-panel"></div>
+        <div id="extra-scenario" class="extra-panel"></div>
+        <div id="extra-dividend" class="extra-panel"></div>
+        <div id="extra-stress" class="extra-panel"></div>
+        <div id="extra-backtest" class="extra-panel"></div>
+      </div>
+
+    </div><!-- /view-home -->
+
+    <!-- DUEL VIEW -->
+    <div class="view" id="view-duel">
+      <h2 style="font-size:18px;font-weight:800;margin-bottom:18px">⚔️ Hisse Düellosu</h2>
+      <div class="duel-wrap">
+        <div class="duel-title">⚔️ Kafa Kafaya Karşılaştırma</div>
+        <div class="duel-inputs">
+          <input class="duel-inp" id="duelTicker1" type="text" placeholder="THYAO.IS" oninput="this.value=this.value.toUpperCase()">
+          <span class="duel-vs">VS</span>
+          <input class="duel-inp" id="duelTicker2" type="text" placeholder="PGSUS.IS" oninput="this.value=this.value.toUpperCase()">
+          <button class="btn-duel" id="duelBtn" onclick="startDuel()">⚡ Düello Başlat</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted2);margin-bottom:8px">Öneriler: THYAO.IS vs PGSUS.IS · GARAN.IS vs AKBNK.IS · AAPL vs MSFT</div>
+        <div id="duelResult"></div>
+      </div>
+    </div>
+
+    <!-- COST TRACKER -->
+    <div class="view" id="view-cost">
+      <h2 style="font-size:18px;font-weight:800;margin-bottom:18px">💰 Token & Maliyet Takibi</h2>
+      <div id="costTrackerView"></div>
+    </div>
+
+    <!-- FAVORITES -->
+    <div class="view" id="view-favorites">
+      <h2 style="font-size:18px;font-weight:800;margin-bottom:14px">⭐ Favori Hisseler</h2>
+      <div class="fav-add-bar">
+        <span style="font-size:13px;font-weight:700;color:var(--muted2);white-space:nowrap">➕ Hisse ekle:</span>
+        <input class="fav-ticker-inp" id="favDirectInp" type="text" placeholder="THYAO.IS veya AAPL" maxlength="20" onkeydown="if(event.key==='Enter')addFavDirect()">
+        <input class="key-inp" id="favDirectNote" type="text" placeholder="Not (isteğe bağlı)" style="flex:1;min-width:120px;max-width:200px">
+        <button class="btn-add-fav" onclick="addFavDirect()">⭐ Ekle</button>
+      </div>
+      <div id="favGrid"></div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="view" id="view-history">
+      <h2 style="font-size:18px;font-weight:800;margin-bottom:18px">📋 Analiz Geçmişi</h2>
+      <div id="histList"></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="view" id="view-settings">
+      <h2 style="font-size:18px;font-weight:800;margin-bottom:18px">⚙️ Ayarlar</h2>
+
+      <div class="disc">⚠️ <strong>Yasal Uyarı:</strong> Bu uygulama yatırım tavsiyesi vermez. AI analizleri yalnızca bilgilendirme amaçlıdır. Tüm yatırım kararları tamamen kendi sorumluluğunuzdadır.</div>
+
+      <div class="set-section">
+        <div class="set-title">👤 Profil</div>
+        <div class="set-desc">Uygulamada görüntülenen ismin.</div>
+        <div style="display:flex;gap:8px">
+          <input class="key-inp" id="profName" style="flex:1" type="text" placeholder="İsmin" maxlength="30">
+          <button class="btn-save" onclick="saveProf()">Kaydet</button>
+        </div>
+      </div>
+
+      <div class="set-section">
+        <div class="set-title">🔑 OpenRouter API Key</div>
+        <div class="set-desc">
+          OpenRouter, tek bir API ile 200'den fazla AI modeline erişim sağlar.<br>
+          Anahtarın sadece cihazında saklanır, hiçbir yere gönderilmez.
+        </div>
+        <div class="key-row">
+          <div class="key-lbl">🌐 OpenRouter API Key <span class="tag-amber">openrouter.ai</span></div>
+          <input class="key-inp" id="k-openrouter" type="password" placeholder="sk-or-v1-...">
+          <div class="info-box">🔗 openrouter.ai → Keys → Create Key<br>Ücretsiz modeller için kredi gerekmez!</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
+          <button class="btn-save" onclick="saveKeys()">💾 Kaydet</button>
+          <button class="btn-save" style="background:var(--bg4);border:1px solid var(--border2);color:var(--text)" onclick="fetchModelsFromAPI()">🔄 Modelleri Yenile</button>
+        </div>
+        <div id="saveMsg"></div>
+      </div>
+
+      <div class="set-section">
+        <div class="set-title">🧪 Demo Modu</div>
+        <div class="set-desc">API Key olmadan THYAO, GARAN, EREGL için sabit bir demo analizi gösterir. Uygulamayı tanımak veya babana göstermek için kullan.</div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
+            <input type="checkbox" id="demoModeChk" onchange="toggleDemoMode(this.checked)" style="width:18px;height:18px;cursor:pointer">
+            Demo modu etkin
+          </label>
+          <span id="demoModeBadge" style="display:none;background:rgba(251,191,36,0.15);border:1px solid var(--amber);color:var(--amber);padding:3px 10px;border-radius:6px;font-size:11px;font-weight:800">🧪 DEMO</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted2);margin-top:8px">Demo semboller: <strong>THYAO.IS</strong> · <strong>GARAN.IS</strong> · <strong>EREGL.IS</strong></div>
+      </div>
+
+      <div class="set-section">
+        <div class="set-title">🗑️ Veri Yönetimi</div>
+        <div class="set-desc">Geçmiş analizleri ve ayarları sıfırla.</div>
+        <button class="btn-danger" onclick="clearHist()">Geçmişi Temizle</button>
+      </div>
+
+      <div class="set-section">
+        <div class="set-title">💼 Portföy Mini Takip</div>
+        <div class="set-desc">Lot ve maliyet gir, yaklaşık P/L takibini yerel olarak yap.</div>
+        <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:8px;align-items:center">
+          <input class="key-inp" id="pfTicker" type="text" placeholder="THYAO.IS" oninput="this.value=this.value.toUpperCase()">
+          <input class="key-inp" id="pfLots" type="number" min="0" step="0.01" placeholder="Lot">
+          <input class="key-inp" id="pfAvg" type="number" min="0" step="0.01" placeholder="Ort. Maliyet">
+          <button class="btn-save" onclick="addPortfolioItem()">Ekle</button>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-save" style="background:var(--bg4);border:1px solid var(--border2);color:var(--text)" onclick="quickAddCurrentToPortfolio()">📌 Son Analizi Ekle</button>
+          <button class="btn-save" style="background:var(--bg4);border:1px solid var(--border2);color:var(--text)" onclick="exportPortfolioCSV()">📥 CSV İndir</button>
+          <button class="btn-save" style="background:var(--bg4);border:1px solid var(--border2);color:var(--text)" onclick="clearPortfolio()">Temizle</button>
+        </div>
+        <div id="portfolioSummary" style="margin-top:10px;font-size:12px;color:var(--muted2)"></div>
+        <div id="portfolioList" style="margin-top:8px"></div>
+        <div id="portfolioRiskPanel" style="margin-top:12px"></div>
+      </div>
+
+      <div class="set-section">
+        <div class="set-title">🔔 Fiyat Alarmı</div>
+        <div class="set-desc">Belirlediğin fiyata gelince bildirim/toast gönderir (sekme açık olmalı).</div>
+        <div style="display:grid;grid-template-columns:1.2fr auto 1fr auto;gap:8px;align-items:center">
+          <input class="key-inp" id="alTicker" type="text" placeholder="ASELS.IS" oninput="this.value=this.value.toUpperCase()">
+          <select class="key-inp" id="alOp" style="padding-right:26px">
+            <option value=">=">≥</option>
+            <option value="<=">≤</option>
+          </select>
+          <input class="key-inp" id="alPrice" type="number" min="0" step="0.01" placeholder="Hedef Fiyat">
+          <button class="btn-save" onclick="addPriceAlert()">Alarm Ekle</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;margin-top:8px">
+          <select class="key-inp" id="alRsiMode" style="padding-right:26px">
+            <option value="any">RSI Filtresi: Farketmez</option>
+            <option value="oversold">RSI ≤ 30 (Aşırı Satım)</option>
+            <option value="overbought">RSI ≥ 70 (Aşırı Alım)</option>
+          </select>
+          <select class="key-inp" id="alVolMode" style="padding-right:26px">
+            <option value="any">Hacim: Farketmez</option>
+            <option value="high">Yalnızca Yüksek Hacim</option>
+            <option value="normal_or_high">Normal+Yüksek Hacim</option>
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:8px">
+          <select class="key-inp" id="alPriority" style="padding-right:26px">
+            <option value="normal">🔵 Normal Öncelik</option>
+            <option value="kritik">🔴 Kritik Öncelik</option>
+            <option value="bilgi">⚪ Bilgi Amaçlı</option>
+          </select>
+          <div></div>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-save" style="background:var(--bg4);border:1px solid var(--border2);color:var(--text)" onclick="requestNotificationPermission()">🔔 Bildirim İzni</button>
+          <button class="btn-save" style="background:var(--bg4);border:1px solid var(--border2);color:var(--text)" onclick="clearPriceAlerts()">Alarm Temizle</button>
+        </div>
+        <div id="alertsList" style="margin-top:8px"></div>
+        <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px">
+          <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px">📋 Alarm Tetik Logu</div>
+          <div style="display:flex;gap:8px;margin-bottom:8px">
+            <button class="btn-save" style="background:var(--bg4);border:1px solid var(--border2);color:var(--text);font-size:11px;padding:5px 10px" onclick="clearAlarmLog()">Logu Temizle</button>
+          </div>
+          <div id="alarmLogEl" style="max-height:200px;overflow-y:auto;font-size:11px"></div>
+        </div>
+      </div>
+
+      <div class="changelog-wrap">
+        <div class="cl-header">
+          <span style="font-size:20px">📋</span>
+          <span class="cl-title">Sürüm Geçmişi (Changelog)</span>
+          <span class="cl-current-badge">Güncel: v7.7</span>
+        </div>
+        <div class="cl-versions" id="changelogList"></div>
+      </div>
+
+      <!-- İNDİKATÖR CONFIG PANELİ -->
+      <div class="config-card">
+        <div class="cfg-title">⚙️ İndikatör Parametre Ayarları</div>
+        <div style="font-size:12px;color:var(--muted2);margin-bottom:14px;line-height:1.7">
+          <strong style="color:var(--text)">Bu ayarlar ne işe yarıyor?</strong><br>
+          Grafik çizerken kullanılan hesaplama hassasiyetini ayarlarsın:<br>
+          • <strong>RSI Periyodu:</strong> Alım/satım baskısını ölçer. 14 standart — düşürürsen daha hassas ama gürültülü<br>
+          • <strong>MACD:</strong> İki ortalama arasındaki farkı gösterir. Trendin yönünü ve gücünü söyler<br>
+          • <strong>Bollinger:</strong> Fiyatın "normal" bandını gösterir. Banda değerse aşırı alım/satım var<br>
+          • <strong>ATR:</strong> Günlük fiyat oynaklığını ölçer. Stop-loss hesaplamak için kullanılır<br>
+          • <strong>Supertrend:</strong> Trend yönünü gösterir. Çarpan yüksekse daha az sinyal, daha güvenilir
+        </div>
+        <div class="cfg-grid" id="cfgGrid">
+          <div class="cfg-item">
+            <div class="cfg-item-label">RSI Periyodu</div>
+            <input class="cfg-inp" id="cfg-rsi" type="number" min="5" max="50" value="14" placeholder="14">
+          </div>
+          <div class="cfg-item">
+            <div class="cfg-item-label">MACD Hızlı EMA</div>
+            <input class="cfg-inp" id="cfg-macd-fast" type="number" min="3" max="50" value="12" placeholder="12">
+          </div>
+          <div class="cfg-item">
+            <div class="cfg-item-label">MACD Yavaş EMA</div>
+            <input class="cfg-inp" id="cfg-macd-slow" type="number" min="10" max="100" value="26" placeholder="26">
+          </div>
+          <div class="cfg-item">
+            <div class="cfg-item-label">MACD Sinyal</div>
+            <input class="cfg-inp" id="cfg-macd-sig" type="number" min="3" max="30" value="9" placeholder="9">
+          </div>
+          <div class="cfg-item">
+            <div class="cfg-item-label">Bollinger Periyodu</div>
+            <input class="cfg-inp" id="cfg-bb-period" type="number" min="10" max="50" value="20" placeholder="20">
+          </div>
+          <div class="cfg-item">
+            <div class="cfg-item-label">Bollinger StdDev</div>
+            <input class="cfg-inp" id="cfg-bb-std" type="number" min="1" max="4" step="0.5" value="2" placeholder="2">
+          </div>
+          <div class="cfg-item">
+            <div class="cfg-item-label">ATR Periyodu</div>
+            <input class="cfg-inp" id="cfg-atr" type="number" min="5" max="50" value="14" placeholder="14">
+          </div>
+          <div class="cfg-item">
+            <div class="cfg-item-label">Supertrend Çarpanı</div>
+            <input class="cfg-inp" id="cfg-st-mult" type="number" min="1" max="10" step="0.5" value="3" placeholder="3.0">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-cfg-apply" onclick="applyIndicatorConfig()">✓ Uygula & Kaydet</button>
+          <button class="cfg-reset" onclick="resetIndicatorConfig()">Varsayılanlara Dön</button>
+        </div>
+        <div id="cfgMsg" style="font-size:12px;color:var(--green);margin-top:8px;font-weight:700"></div>
+      </div>
+
+    </div><!-- /view-settings -->
+
+  </main>
+</div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ═══════════════════════════════════════
+     JS MODÜLLER — sıra önemli!
+═══════════════════════════════════════ -->
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/models.js"></script>
+<script src="js/market.js"></script>
+<script src="js/technical.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/news.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/portfolio.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/backtest.js"></script>
+<script src="js/utils.js"></script>
+
+<!-- PWA Service Worker -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(reg => console.log('PWA: Service Worker kayıtlı', reg.scope))
+      .catch(err => console.log('PWA: SW kayıt hatası', err));
+  });
+}
+</script>
+
+</body>
+</html>
